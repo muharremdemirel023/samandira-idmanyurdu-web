@@ -161,7 +161,7 @@ function StandardCampaignSlideIn({ campaign, pathname }: { campaign: Campaign; p
       <img
         src={desktopImage}
         alt={campaign.name}
-        className="h-auto max-h-[min(62vh,34rem)] w-full object-contain"
+        className="block h-auto max-h-[min(62vh,34rem)] w-full object-contain max-[640px]:max-h-none"
       />
     </picture>
   ) : null;
@@ -180,7 +180,7 @@ function StandardCampaignSlideIn({ campaign, pathname }: { campaign: Campaign; p
             transition: { duration: reduceMotion ? 0 : 0.2, delay: 0 },
           }}
           transition={motionConfig.transition}
-          className="fixed right-4 bottom-4 z-[70] w-[calc(100%-2rem)] max-w-[380px] origin-bottom-right md:right-6 md:bottom-6 md:w-[380px]"
+          className="fixed right-4 bottom-4 z-[70] w-[calc(100%-2rem)] max-w-[380px] origin-bottom-right md:right-6 md:bottom-6 md:w-[380px] max-[640px]:top-1/2 max-[640px]:right-auto max-[640px]:bottom-auto max-[640px]:left-1/2 max-[640px]:w-[min(82vw,360px,75dvh)] max-[640px]:max-w-none max-[640px]:-translate-x-1/2 max-[640px]:-translate-y-1/2"
           role="dialog"
           aria-label={campaign.name}
         >
@@ -218,7 +218,7 @@ function StandardCampaignSlideIn({ campaign, pathname }: { campaign: Campaign; p
               type="button"
               onClick={close}
               aria-label="Kampanya kartını kapat"
-              className="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full border border-border-subtle bg-surface-card/95 text-maroon-deep shadow-shell transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+              className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface-card/95 text-maroon-deep shadow-shell transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
             >
               <svg
                 aria-hidden="true"

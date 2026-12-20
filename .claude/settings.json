@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node db.mjs)",
+      "Bash(./postgrest-dl/postgrest.exe postgrest.conf)",
+      "Bash(npx next *)"
+    ]
+  }
+}
