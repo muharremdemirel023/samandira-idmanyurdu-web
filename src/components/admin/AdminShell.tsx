@@ -40,6 +40,13 @@ const menuGroups: AdminMenuGroup[] = [
     ],
   },
   {
+    title: "Veli Portalı",
+    items: [
+      { label: "Performans Testleri", href: "/admin/performance-tests" },
+      { label: "Veli Hesapları", href: "/admin/parent-accounts" },
+    ],
+  },
+  {
     title: "Başvurular",
     items: [
       { label: "Ön Kayıtlar", href: "/admin/pre-registrations" },

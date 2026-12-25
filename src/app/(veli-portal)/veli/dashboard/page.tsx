@@ -33,6 +33,11 @@ import {
   type ParentPerformanceRow,
   type ParentStudentRecordsResult,
 } from "@/lib/akademi-pro/parent-students";
+import {
+  fetchStudentTestSessions,
+  type StudentTestResult,
+  type StudentTestSession,
+} from "@/lib/performance-tests/student-results";
 import { requireParentSession } from "@/lib/auth/parent-session";
 import { cn } from "@/lib/cn";
 import { createPageMetadata } from "@/lib/seo";
@@ -560,6 +565,90 @@ function PerformanceSection({ rows }: { rows: ParentPerformanceRow[] }) {
   );
 }
 
+/** Önceki ölçüme göre fark; ilk ölçümde null. */
+function changeText(result: StudentTestResult): string | null {
+  if (result.previous === null) return null;
+  if (result.value === result.previous) return "Önceki testle aynı";
+  const gap = Math.abs(result.value - result.previous).toLocaleString("tr-TR", {
+    maximumFractionDigits: 2,
+  });
+  const direction =
+    result.trend === "better"
+      ? "daha iyi"
+      : result.trend === "worse"
+        ? "geride"
+        : result.value > result.previous
+          ? "arttı"
+          : "azaldı";
+  return `Önceki testten ${gap}${result.unit ? ` ${result.unit}` : ""} ${direction}`;
+}
+
+function TestsSection({ sessions }: { sessions: StudentTestSession[] | null }) {
+  if (sessions === null) {
+    return (
+      <StateBlock
+        icon={<AlertCircleIcon className="size-6" />}
+        title="Test sonuçları yüklenemedi"
+        description="Lütfen biraz sonra tekrar deneyin."
+        tone="destructive"
+      />
+    );
+  }
+  if (sessions.length === 0) return null;
+
+  return (
+    <section>
+      <SectionHeading title="Performans Testleri" caption="Ölçüm sonuçları" />
+      <div className="space-y-4">
+        {sessions.map((session) => (
+          <Surface key={session.id} className="overflow-hidden">
+            <div className="bg-[#E9ECF3] px-5 py-4">
+              <p className="text-sm font-semibold tracking-tight text-[#0B1F4D]">{session.title}</p>
+              <p className="mt-0.5 text-xs text-[#5F6980]">
+                {formatDate(session.testDate)}
+                {session.provider ? ` · Ölçen: ${session.provider}` : ""}
+              </p>
+            </div>
+            <dl className="divide-y divide-[#E9ECF3] px-5">
+              {session.results.map((result) => {
+                const change = changeText(result);
+                return (
+                  <div key={result.key} className="flex items-center justify-between gap-4 py-3.5">
+                    <dt className="min-w-0 text-sm text-[#3C4C71]">
+                      {result.name}
+                      {change ? (
+                        <span
+                          className={cn(
+                            "mt-0.5 block text-xs",
+                            result.trend === "better" ? "font-medium text-emerald-700" : "text-[#5F6980]",
+                          )}
+                        >
+                          {change}
+                        </span>
+                      ) : null}
+                    </dt>
+                    <dd className="shrink-0 text-xl font-semibold tabular-nums tracking-tight text-[#0B1F4D]">
+                      {result.value.toLocaleString("tr-TR", { maximumFractionDigits: 3 })}
+                      {result.unit ? (
+                        <span className="ml-1 text-sm font-normal text-[#5F6980]">{result.unit}</span>
+                      ) : null}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            {session.note ? (
+              <p className="break-words bg-[#F1F3F7] px-5 py-4 text-sm leading-relaxed text-[#3C4C71]">
+                {session.note}
+              </p>
+            ) : null}
+          </Surface>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function PaymentsSection({ rows, summary }: { rows: ParentPaymentRow[]; summary: Summary }) {
   if (rows.length === 0) {
     return (
@@ -662,6 +751,11 @@ export default async function VeliDashboardPage({
     ? await fetchStudentRecords(accessToken, selected.id)
     : null;
   const recordsOk = records?.ok ? records : null;
+  // selected yalnızca velinin Akademi Pro oturumuyla dönen listeden gelir; test
+  // sonuçları sitenin kendi veritabanından bu doğrulanmış kimlikle okunur.
+  const tests = recordsOk && section === "gelisim" && selected
+    ? await fetchStudentTestSessions(selected.id)
+    : [];
   const summary = summarize(
     recordsOk?.attendance ?? [],
     recordsOk?.performance ?? [],
@@ -771,14 +865,20 @@ export default async function VeliDashboardPage({
             <StateBlock
               icon={<AlertCircleIcon className="size-6" />}
               title={
-                result.reason === "session"
+                result.reason === "password"
+                  ? "Yeni şifrenizi belirleyin"
+                  : result.reason === "session"
                   ? "Oturumunuzu yenilemeniz gerekiyor"
                   : "Öğrenci bilgileri yüklenemedi"
               }
               description={result.message}
               tone="destructive"
               action={
-                result.reason === "session" ? (
+                result.reason === "password" ? (
+                  <Link href="/veli/yeni-sifre" className={primaryButtonClass}>
+                    Yeni şifre belirle
+                  </Link>
+                ) : result.reason === "session" ? (
                   <form action={parentLogout}>
                     <button type="submit" className={primaryButtonClass}>
                       Tekrar giriş yap
@@ -943,7 +1043,15 @@ export default async function VeliDashboardPage({
                 section === "devam" ? (
                   <AttendanceSection rows={recordsOk.attendance} summary={summary} />
                 ) : section === "gelisim" ? (
-                  <PerformanceSection rows={recordsOk.performance} />
+                  <div className="space-y-6">
+                    {recordsOk.performance.length > 0 || tests?.length === 0 ? (
+                      <section>
+                        <SectionHeading title="Antrenör Değerlendirmeleri" caption="10 üzerinden" />
+                        <PerformanceSection rows={recordsOk.performance} />
+                      </section>
+                    ) : null}
+                    <TestsSection sessions={tests} />
+                  </div>
                 ) : (
                   <PaymentsSection rows={recordsOk.payments} summary={summary} />
                 )

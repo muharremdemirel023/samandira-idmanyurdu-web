@@ -8,11 +8,13 @@ export type ParentAuthSuccess = {
   expiresAt: number | null;
   parentName: string | null;
   phone: string | null;
+  /** true ise veli önce kendi şifresini belirlemelidir (geçici şifreyle girdi). */
+  passwordResetRequired: boolean;
 };
 
 export type ParentAuthFailure = {
   ok: false;
-  reason: "credentials" | "unavailable" | "misconfigured";
+  reason: "credentials" | "rejected" | "session" | "unavailable" | "misconfigured";
   message: string;
 };
 
@@ -218,6 +220,7 @@ export async function loginParentWithAkademiPro(
       expiresAt: pickExpiresAt(payload),
       parentName: pickParentName(payload),
       phone: pickPhone(payload, normalizedPhone),
+      passwordResetRequired: payload.password_reset_required === true,
     };
   } catch (error) {
     console.error("Akademi Pro parent-auth/login request error.", error);
@@ -227,4 +230,119 @@ export async function loginParentWithAkademiPro(
       message: "Giriş servisine ulaşılamıyor. Lütfen daha sonra tekrar deneyin.",
     };
   }
+}
+
+/**
+ * parent-auth'un kayıt ve şifre belirleme uçları. İkisi de başarıda yeni bir
+ * oturum döner; 4xx yanıtlarındaki mesajlar veliye gösterilmek üzere yazılmıştır.
+ */
+async function requestParentSession(
+  action: "register" | "complete-password-reset",
+  body: Record<string, string>,
+  options: { accessToken?: string; phone: string | null; failureMessage: string },
+): Promise<ParentAuthResult> {
+  let config: ReturnType<typeof getAkademiProConfig>;
+  try {
+    config = getAkademiProConfig();
+  } catch {
+    return {
+      ok: false,
+      reason: "misconfigured",
+      message: "Veli paneli şu anda yapılandırılmamış. Lütfen daha sonra tekrar deneyin.",
+    };
+  }
+
+  const unavailable: ParentAuthFailure = {
+    ok: false,
+    reason: "unavailable",
+    message: options.failureMessage,
+  };
+
+  try {
+    const response = await fetch(`${config.supabaseUrl}/functions/v1/parent-auth/${action}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${options.accessToken ?? config.anonKey}`,
+        apikey: config.anonKey,
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+
+    let payload: UnknownRecord = {};
+    try {
+      payload = asRecord(await response.json()) ?? {};
+    } catch {
+      payload = {};
+    }
+
+    if (!response.ok) {
+      const apiMessage = asString(payload.error) ?? asString(payload.message);
+      if (response.status >= 500) {
+        console.error(`Akademi Pro parent-auth/${action} failed.`, response.status, apiMessage);
+        return unavailable;
+      }
+      return {
+        ok: false,
+        reason: response.status === 401 ? "session" : "rejected",
+        message: apiMessage ?? options.failureMessage,
+      };
+    }
+
+    const accessToken = pickAccessToken(payload);
+    if (!accessToken) {
+      console.error(`Akademi Pro parent-auth/${action} returned no access token.`);
+      return unavailable;
+    }
+
+    return {
+      ok: true,
+      accessToken,
+      expiresAt: pickExpiresAt(payload),
+      parentName: pickParentName(payload),
+      phone: options.phone,
+      passwordResetRequired: payload.password_reset_required === true,
+    };
+  } catch (error) {
+    console.error(`Akademi Pro parent-auth/${action} request error.`, error);
+    return unavailable;
+  }
+}
+
+/** Veli kaydı: telefon ve veli adı Akademi Pro'daki öğrenci kaydıyla eşleşmelidir. */
+export async function registerParentWithAkademiPro(input: {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  password: string;
+}): Promise<ParentAuthResult> {
+  const phone = normalizeParentPhone(input.phone);
+  return requestParentSession(
+    "register",
+    {
+      first_name: input.firstName,
+      last_name: input.lastName,
+      phone,
+      password: input.password,
+    },
+    { phone, failureMessage: "Kayıt şu anda tamamlanamıyor. Lütfen biraz sonra tekrar deneyin." },
+  );
+}
+
+/** Akademinin verdiği geçici şifreyle giren velinin kendi şifresini belirlemesi. */
+export async function completeParentPasswordReset(
+  accessToken: string,
+  newPassword: string,
+  phone: string | null,
+): Promise<ParentAuthResult> {
+  return requestParentSession(
+    "complete-password-reset",
+    { new_password: newPassword },
+    {
+      accessToken,
+      phone,
+      failureMessage: "Şifre şu anda değiştirilemiyor. Lütfen biraz sonra tekrar deneyin.",
+    },
+  );
 }

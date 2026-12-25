@@ -11,10 +11,11 @@ function hasVeliSession(request: NextRequest) {
 
 function handleVeliProxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isLoginRoute = pathname === "/veli/login";
+  // Oturumsuz açılabilen veli sayfaları: giriş ve kayıt.
+  const isPublicRoute = pathname === "/veli/login" || pathname === "/veli/kayit";
   const loggedIn = hasVeliSession(request);
 
-  if (!loggedIn && !isLoginRoute) {
+  if (!loggedIn && !isPublicRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/veli/login";
     redirectUrl.searchParams.set("error", "unauthorized");
@@ -22,7 +23,7 @@ function handleVeliProxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (loggedIn && isLoginRoute) {
+  if (loggedIn && isPublicRoute) {
     return NextResponse.redirect(new URL("/veli/dashboard", request.url));
   }
 

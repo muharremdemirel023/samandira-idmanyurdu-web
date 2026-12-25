@@ -26,7 +26,7 @@ export type ParentStudent = {
 
 export type ParentStudentsFailure = {
   ok: false;
-  reason: "session" | "unavailable" | "misconfigured";
+  reason: "session" | "password" | "unavailable" | "misconfigured";
   message: string;
 };
 
@@ -50,7 +50,7 @@ const SESSION_MESSAGES: Record<string, string> = {
   session_revoked:
     "Oturumunuz sonlandırılmış (şifreniz değişmiş olabilir). Lütfen tekrar giriş yapın.",
   password_reset_required:
-    "Şifrenizi yenilemeniz gerekiyor. Lütfen Akademi Pro veli portalından yeni şifrenizi belirleyin.",
+    "Akademinin verdiği geçici şifreyle giriş yaptınız. Devam etmek için kendi şifrenizi belirleyin.",
   account_not_found: "Hesabınız bulunamadı. Lütfen akademi ile iletişime geçin.",
   no_parent_claim: "Oturumunuz geçersiz. Lütfen tekrar giriş yapın.",
 };
@@ -68,7 +68,7 @@ function asString(value: unknown): string | null {
 function sessionFailure(status: string): ParentStudentsFailure {
   return {
     ok: false,
-    reason: "session",
+    reason: status === "password_reset_required" ? "password" : "session",
     message: SESSION_MESSAGES[status] ?? SESSION_MESSAGES.no_parent_claim,
   };
 }
